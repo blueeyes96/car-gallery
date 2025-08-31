@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Car Gallery</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Simple line-clamp utility for 2 lines */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+  <div id="root"></div>
+
+  <script type="text/javascript">
+  (function() {
+    const {useState, useEffect, useMemo, useRef} = React;
+
+    const currencyFmt = (n, code = "GBP", locale = "en-GB") =>
+      new Intl.NumberFormat(locale, { style: "currency", currency: code }).format(isNaN(+n) ? 0 : +n);
+
+    const uid = () => Math.random().toString(36).slice(2,9);
+    const LS_KEY = "garage.cars.v1";
+    const LS_SETTINGS = "garage.settings.v1";
+
+    const demoCars = [
+      {
+        id: uid(),
+        name: "Nissan GT-R R35",
+        brand: "Nissan",
+        image: "https://images.unsplash.com/photo-1549921296-3b4a8dc3c10f?q=80&w=1400&auto=format&fit=crop",
+        reputation: 5,
+        price: 89000,
+        stock: 3,
+        description: "All-wheel-drive icon with supercar pace. Tunable platform loved by track-day folks.",
+        parts: [
+          { id: uid(), name: "HKS Cat-back Exhaust", price: 2100, qty: 1 },
+          { id: uid(), name: "COBB Accessport", price: 650, qty: 1 },
+          { id: uid(), name: "Brembo Front Rotors", price: 780, qty: 1 }
+        ]
+      },
+      {
+        id: uid(),
+        name: "BMW M3 (E46)",
+        brand: "BMW",
+        image: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?q=80&w=1400&auto=format&fit=crop",
+        reputation: 5,
+        price: 36000,
+        stock: 5,
+        description: "High-revving legend. Balanced chassis and timeless looks.",
+        parts: [
+          { id: uid(), name: "KW V3 Coilovers", price: 1999, qty: 1 },
+          { id: uid(), name: "CSL Airbox", price: 2500, qty: 1 },
+          { id: uid(), name: "Recaro Seats (pair)", price: 1600, qty: 1 }
+        ]
+      },
+      {
+        id: uid(),
+        name: "Mazda MX-5 (ND)",
+        brand: "Mazda",
+        image: "https://images.unsplash.com/photo-1511306162211-1f9b52f33c31?q=80&w=1400&auto=format&fit=crop",
+        reputation: 4,
+        price: 19500,
+        stock: 7,
+        description: "Lightweight roadster. Affordable fun, huge aftermarket.",
+        parts: [
+          { id: uid(), name: "BBS Wheels (set)", price: 1200, qty: 1 },
+          { id: uid(), name: "Borla Exhaust", price: 700, qty: 1 }
+        ]
+      }
+    ];
+
+    function useLocalStorageCars() {
+      const [cars, setCars] = useState([]);
+      useEffect(() => {
+        try {
+          const raw = localStorage.getItem(LS_KEY);
+          if (raw) setCars(JSON.parse(raw));
+          else setCars(demoCars);
+        } catch(e) {
+          setCars(demoCars);
+        }
+      }, []);
+      useEffect(() => {
+        try { localStorage.setItem(LS_KEY, JSON.stringify(cars)); } catch(e) {}
+      }, [cars]);
+      return [cars, setCars];
+    }
+
+    function useSettings() {
+      const [settings, setSettings] = useState({ currency: "GBP", locale: "en-GB", brandName: "Car Gallery" });
+      useEffect(() => {
+        try {
+          const raw = localStorage.getItem(LS_SETTINGS);
+          if (raw) setSettings(JSON.parse(raw));
+        } catch(e) {}
+      }, []);
+      useEffect(() => {
+        try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch(e) {}
+      }, [settings]);
+      return [settings, setSettings];
+    }
+
+    const Badge = ({children, className=""}) =>
+      React.createElement("span", {className: "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200 " + className}, children);
+
+    function Rating({ value = 0 }) {
+      const stars = [];
+      for (let i=0;i<5;i++) {
+        stars.push(React.createElement("svg", { key: i, xmlns:"http://www.w3.org/2000/svg", viewBox:"0 0 24 24", className:"w-4 h-4 " + (i < value ? "fill-yellow-400 text-yellow-400" : "text-slate-300"), stroke:"currentColor" },
+          React.createElement("path", { d:"M12 .587l3.668 7.431 8.2 1.192-5.934 5.788 1.402 8.168L12 18.896l-7.336 3.87 1.402-8.168L.132 9.21l8.2-1.192z"})
+        ));
+      }
+      return React.createElement("div", {className:"flex items-center gap-1", title: "Reputation: " + value + "/5"}, stars);
+    }
+
+    function PartsTable({ parts, fmt }) {
+      const total = parts.reduce((s,p)=> s + (Number(p.price)||0)*(Number(p.qty)||0), 0);
+      return React.createElement(React.Fragment, null,
+        React.createElement("div", {className:"overflow-x-auto border border-slate-200 rounded-xl"},
+          React.createElement("table", {className:"min-w-full text-sm"},
+            React.createElement("thead", {className:"bg-slate-50"},
+              React.createElement("tr", null,
+                React.createElement("th", {className:"text-left px-4 py-2"},"Part"),
+                React.createElement("th", {className:"text-right px-4 py-2"},"Qty"),
+                React.createElement("th", {className:"text-right px-4 py-2"},"Price"),
+                React.createElement("th", {className:"text-right px-4 py-2"},"Line Total")
+              )
+            ),
+            React.createElement("tbody", null,
+              parts.map(p => React.createElement("tr", {key:p.id, className:"border-t"},
+                React.createElement("td", {className:"px-4 py-2"}, p.name),
+                React.createElement("td", {className:"px-4 py-2 text-right"}, p.qty),
+                React.createElement("td", {className:"px-4 py-2 text-right"}, fmt(p.price)),
+                React.createElement("td", {className:"px-4 py-2 text-right"}, fmt((Number(p.price)||0)*(Number(p.qty)||0)))
+              ))
+            )
+          )
+        ),
+        React.createElement("div", {className:"mt-3 flex justify-end text-sm font-semibold"}, "Total Parts: ", fmt(total))
+      );
+    }
+
+    function Modal({ open, onClose, title, children, actions }) {
+      if (!open) return null;
+      return React.createElement("div", {className:"fixed inset-0 z-50"},
+        React.createElement("div", {className:"absolute inset-0 bg-black/40", onClick:onClose}),
+        React.createElement("div", {className:"absolute left-1/2 top-10 -translate-x-1/2 w-[min(100%-1rem,900px)] rounded-3xl bg-white shadow-2xl"},
+          React.createElement("div", {className:"flex items-center justify-between p-4 border-b"},
+            React.createElement("h3", {className:"text-lg font-semibold"}, title),
+            React.createElement("button", {className:"p-1 rounded-xl hover:bg-slate-100", onClick:onClose, "aria-label":"Close"}, "✕")
+          ),
+          React.createElement("div",{className:"p-4"}, children),
+          actions ? React.createElement("div",{className:"p-4 border-t flex justify-end gap-2"}, actions) : null
+        )
+      );
+    }
+
+    function ImagePicker({ value, onChange }) {
+      const inputRef = useRef(null);
+      const handleFile = (file) => {
+        const reader = new FileReader();
+        reader.onload = (e) => onChange(e.target.result);
+        reader.readAsDataURL(file);
+      };
+      return React.createElement("div", {className:"border border-dashed border-slate-300 rounded-2xl p-4 flex items-center gap-4"},
+        React.createElement("img",{src:value || "https://dummyimage.com/300x200/edf2f7/94a3b8.png&text=Preview", alt:"Preview", className:"w-48 h-32 object-cover rounded-xl"}),
+        React.createElement("div",{className:"flex-1"},
+          React.createElement("div",{className:"text-sm text-slate-600 mb-2"},"Upload a photo (stored locally in your browser)"),
+          React.createElement("div",{className:"flex items-center gap-2"},
+            React.createElement("input",{ref:inputRef, type:"file", accept:"image/*", className:"hidden", onChange:(e)=> e.target.files && e.target.files[0] && handleFile(e.target.files[0])}),
+            React.createElement("
